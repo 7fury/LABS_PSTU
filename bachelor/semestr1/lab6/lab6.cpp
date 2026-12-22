@@ -1,148 +1,230 @@
 #include <iostream>
+#include <iomanip>
+#include <cstdlib>
 #include <cstring>
-#include <cctype>
 #include <clocale>
+#include <limits>
 
 using namespace std;
 
-const int MAX_LEN = 256;
-const int MAX_WORDS = 64;
+// ---------- Структура и массив структур ----------
 
-// Безопасный аналог функции gets: читает строку целиком, включая пробелы
-void Gets(char* s, int size)
+struct date
 {
-    cin.getline(s, size);
+    int day;
+    char* month;
+    int year;
+};
+
+char* copyString(const char* source)
+{
+    char* result = new char[strlen(source) + 1];
+    strcpy(result, source);
+    return result;
 }
 
-// Проверка, является ли символ разделителем слов
-bool isSeparator(char c)
+void printDate(const date& d)
 {
-    return c == '_' || c == ' ' || c == '\t';
+    cout << setw(2) << setfill('0') << d.day << " " << d.month
+         << " " << d.year << setfill(' ') << "\n";
 }
 
-// Звук, которым передаётся английская буква
-const char* letterSound(char c)
+date* formDates(int n)
 {
-    switch (toupper(static_cast<unsigned char>(c)))
+    date* arr = new date[n];
+    for (int i = 0; i < n; ++i)
     {
-    case 'A': return "э";
-    case 'B': return "б";
-    case 'C': return "с";
-    case 'D': return "д";
-    case 'E': return "э";
-    case 'F': return "ф";
-    case 'G': return "г";
-    case 'H': return "";
-    case 'I': return "и";
-    case 'J': return "ж";
-    case 'K': return "к";
-    case 'L': return "л";
-    case 'M': return "м";
-    case 'N': return "н";
-    case 'O': return "о";
-    case 'P': return "п";
-    case 'Q': return "к";
-    case 'R': return "р";
-    case 'S': return "с";
-    case 'T': return "т";
-    case 'U': return "у";
-    case 'V': return "в";
-    case 'W': return "в";
-    case 'X': return "кс";
-    case 'Y': return "и";
-    case 'Z': return "з";
-    default:  return "";
+        char monthBuffer[64];
+        cout << "Запись " << i + 1 << ": день, месяц (словом), год: ";
+        cin >> arr[i].day >> monthBuffer >> arr[i].year;
+        arr[i].month = copyString(monthBuffer);
     }
+    return arr;
 }
 
-// Запись "произношения" слова в строку result
-void pronounceWord(const char* word, char* result)
+void printDates(const date* arr, int n)
 {
-    result[0] = '\0';
-
-    for (int i = 0; word[i] != '\0'; ++i)
-        if (isalpha(static_cast<unsigned char>(word[i])))
-            strcat(result, letterSound(word[i]));
+    if (arr == nullptr || n == 0)
+    {
+        cout << "  (массив пуст)\n";
+        return;
+    }
+    for (int i = 0; i < n; ++i)
+        printDate(arr[i]);
 }
 
-// Разбиение строки на слова по символам '_' и пробелам
-int splitIntoWords(char* text, char words[][MAX_LEN], int maxWords)
+bool isWinter(const char* month)
 {
-    int len = static_cast<int>(strlen(text));
+    return strcmp(month, "декабрь") == 0 ||
+           strcmp(month, "январь") == 0 ||
+           strcmp(month, "февраль") == 0;
+}
 
-    // Удаляем завершающую точку и пробелы в конце
-    while (len > 0 &&
-           (text[len - 1] == '.' ||
-            isspace(static_cast<unsigned char>(text[len - 1]))))
+// Поиск зимних дат после 2000 года. Результат (новый массив и его размер)
+// возвращается через выходные параметры.
+void findWinterAfter2000(const date* arr, int n,
+                         date*& result, int& foundCount)
+{
+    foundCount = 0;
+    result = nullptr;
+    if (arr == nullptr)
+        return;
+
+    for (int i = 0; i < n; ++i)
+        if (isWinter(arr[i].month) && arr[i].year > 2000)
+            ++foundCount;
+
+    if (foundCount == 0)
+        return;
+
+    result = new date[foundCount];
+    int k = 0;
+    for (int i = 0; i < n; ++i)
+        if (isWinter(arr[i].month) && arr[i].year > 2000)
+        {
+            result[k].day = arr[i].day;
+            result[k].year = arr[i].year;
+            result[k].month = copyString(arr[i].month);
+            ++k;
+        }
+}
+
+void freeDates(date* arr, int n)
+{
+    if (arr == nullptr)
+        return;
+    for (int i = 0; i < n; ++i)
+        delete[] arr[i].month;
+    delete[] arr;
+}
+
+// ---------- Массив динамических строк ----------
+
+char** formStrings(int n)
+{
+    char** arr = new char*[n];
+    char buffer[512];
+    for (int i = 0; i < n; ++i)
     {
-        text[--len] = '\0';
+        cout << "Строка " << i + 1 << ": ";
+        cin >> ws; // пропустить переводы строк после предыдущего ввода
+        cin.getline(buffer, sizeof(buffer));
+        arr[i] = copyString(buffer);
+    }
+    return arr;
+}
+
+void printStrings(char** arr, int n)
+{
+    if (arr == nullptr || n == 0)
+    {
+        cout << "  (массив строк пуст)\n";
+        return;
+    }
+    for (int i = 0; i < n; ++i)
+        cout << setw(2) << i + 1 << ". " << arr[i] << "\n";
+}
+
+// Добавить K строк, начиная со строки с номером N (нумерация с 1;
+// N = n + 1 соответствует добавлению в конец).
+bool insertStrings(char**& arr, int& n, int K, int N)
+{
+    if (arr == nullptr || n == 0)
+        return false;
+    if (K <= 0 || N < 1 || N > n + 1)
+        return false;
+
+    char** newArr = new char*[n + K];
+    char buffer[512];
+    int dst = 0;
+
+    for (int i = 0; i < N - 1; ++i)
+        newArr[dst++] = arr[i];
+
+    for (int i = 0; i < K; ++i)
+    {
+        cout << "Новая строка " << i + 1 << ": ";
+        cin >> ws;
+        cin.getline(buffer, sizeof(buffer));
+        newArr[dst++] = copyString(buffer);
     }
 
-    int count = 0;
-    int i = 0;
+    for (int i = N - 1; i < n; ++i)
+        newArr[dst++] = arr[i];
 
-    while (text[i] != '\0' && count < maxWords)
-    {
-        while (text[i] != '\0' && isSeparator(text[i]))
-            ++i;
+    delete[] arr; // сами строки скопированы указателями и остаются в памяти
+    arr = newArr;
+    n += K;
+    return true;
+}
 
-        if (text[i] == '\0')
-            break;
-
-        int j = 0;
-        while (text[i] != '\0' && !isSeparator(text[i]) && j < MAX_LEN - 1)
-            words[count][j++] = text[i++];
-
-        words[count][j] = '\0';
-        ++count;
-    }
-
-    return count;
+void freeStrings(char** arr, int n)
+{
+    if (arr == nullptr)
+        return;
+    for (int i = 0; i < n; ++i)
+        delete[] arr[i];
+    delete[] arr;
 }
 
 int main()
 {
-    setlocale(LC_ALL, "Russian");
+    setlocale(LC_ALL, ".65001");
 
-    char text[MAX_LEN];
-
-    cout << "Введите предложение на английском языке\n";
-    cout << "(слова через '_' или пробел, в конце точка):\n";
-    Gets(text, MAX_LEN);
-
-    char words[MAX_WORDS][MAX_LEN];
-    int n = splitIntoWords(text, words, MAX_WORDS);
-
-    char result[MAX_LEN] = "";
-
-    for (int i = 0; i < n; ++i)
+    cout << "===== Задача 1. Массив структур date =====\n";
+    int n;
+    cout << "Введите количество дат: ";
+    cin >> n;
+    if (n <= 0)
     {
-        char proposed[MAX_LEN];
-        pronounceWord(words[i], proposed);
-
-        cout << "\nСлово \"" << words[i] << "\" -> \""
-             << (proposed[0] != '\0' ? proposed : "(без звуков)") << "\"\n";
-        cout << "Enter - принять, иначе введите свой вариант: ";
-
-        char answer[MAX_LEN];
-        Gets(answer, MAX_LEN);
-
-        if (answer[0] == '\0')
-        {
-            cout << "Принято: " << proposed << "\n";
-            strcat(result, proposed);
-        }
-        else
-        {
-            cout << "Ваш вариант: " << answer << "\n";
-            strcat(result, answer);
-        }
-
-        if (i + 1 < n)
-            strcat(result, " ");
+        cout << "Ошибка: количество должно быть положительным.\n";
+        return 1;
     }
 
-    cout << "\nРезультат: " << result << "\n";
+    date* dates = formDates(n);
+    cout << "\nИсходный массив дат:\n";
+    printDates(dates, n);
 
+    date* found = nullptr;
+    int foundCount = 0;
+    findWinterAfter2000(dates, n, found, foundCount);
+    cout << "\nНайденные зимние даты после 2000 года:\n";
+    if (found == nullptr)
+        cout << "  Требуемые элементы не найдены.\n";
+    else
+        printDates(found, foundCount);
+
+    cout << "\n===== Задача 2. Массив динамических строк =====\n";
+    int m;
+    cout << "Введите количество строк: ";
+    cin >> m;
+    if (m <= 0)
+    {
+        freeDates(dates, n);
+        freeDates(found, foundCount);
+        cout << "Ошибка: количество должно быть положительным.\n";
+        return 1;
+    }
+
+    char** strings = formStrings(m);
+    cout << "\nИсходный массив строк:\n";
+    printStrings(strings, m);
+
+    int K, N;
+    cout << "\nВведите K (сколько строк добавить) и N (с какого номера): ";
+    cin >> K >> N;
+    if (insertStrings(strings, m, K, N))
+    {
+        cout << "Строки добавлены. Новый массив:\n";
+        printStrings(strings, m);
+    }
+    else
+    {
+        cout << "Ошибка: массив строк пуст либо параметры K, N недопустимы.\n";
+    }
+
+    freeStrings(strings, m);
+    freeDates(dates, n);
+    freeDates(found, foundCount);
     return 0;
 }
